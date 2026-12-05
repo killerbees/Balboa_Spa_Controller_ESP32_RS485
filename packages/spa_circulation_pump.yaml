@@ -1,0 +1,6 @@
+# Reports the circulation flag from decoded spa status.
+binary_sensor:
+  - platform: balboa_spa
+    balboa_spa_id: spa
+    type: circulation_pump
+    name: "Spa Circulation Pump"

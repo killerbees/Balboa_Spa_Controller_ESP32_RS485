@@ -1,5 +1,8 @@
 # MQTT command/state schema
 
+For entity topics and the passive rollback profile, see the
+[Waveshare MQTT topic reference](waveshare-mqtt.md).
+
 Schema v2 separates Home Assistant entity state, gateway availability, and
 diagnostic JSON:
 
@@ -26,12 +29,17 @@ Every JSON message on `balboa/waveshare/status` has `schema_version: 2` and a
 | `STATUS` | Only in response to `STATUS <value>` | Requested runtime/diagnostic sections; echoes the selector |
 | `DEBUG` | In response to `DEBUG <value>` | Bounded boot/runtime details or a bounded RS-485 event batch |
 
-STATUS JSON is on demand. Per-entity state topics publish immediately when their
-observed value changes and refresh every 30 seconds while valid spa status is
-arriving. A STATUS request also immediately refreshes the per-entity topics for
-HA. Entity values are plain payloads, such as `-58` on
-`balboa/waveshare/sensor/waveshare_wifi_rssi/state`; they do not carry a JSON
-message discriminator.
+STATUS JSON is on demand. The gateway updates spa entities when it decodes changed
+state. With schema v2 enabled, it also resends current state through one spa
+entity's MQTT adapter per second in round-robin order. This sends unchanged state
+without passing through ESPHome's entity callbacks or resending discovery. A
+climate entity can send several topics in its slot. A failed send gets another
+chance on the next round. Spa state resends require a live RS-485 link, while the
+bus-connected entity can still report a down link. STATUS requests use the
+diagnostic response path and do not trigger an entity burst.
+
+Entity values are plain payloads, such as `-58` on
+`balboa/waveshare/sensor/waveshare_wifi_rssi/state`.
 
 The plain `online`/`offline` payload on `/availability` is separate from the JSON
 `STATUS` message on `/status`. Discovery configs point HA at `/availability`.
@@ -62,7 +70,8 @@ Example read-only request:
 mosquitto_pub -h "$MQTT_BROKER" -t balboa/waveshare/command -m 'STATUS 8'
 ```
 
-STATUS and DEBUG are read-only and also work in passive mode. Unsupported commands
+STATUS and DEBUG are read-only and also work in passive mode when
+`mqtt_command_state` is enabled. The preserved passive YAML does not enable it. Unsupported commands
 or selectors are ignored. Commands must not be retained. The root text command
 currently controls Light. HA entities, including buttons, Jets, and heating
 controls, use their own component command topics; they do not produce a `COMMAND`
@@ -150,7 +159,9 @@ physical execution.
 
 ## Delivery and retention
 
-Entity state, typed `/status` JSON, and commands use QoS 0 and are non-retained.
+Entity state and typed `/status` JSON use QoS 0 and are non-retained.
+ESPHome entity command subscriptions use QoS 0. The root `/command` subscription
+requests QoS 1. Publish commands without retention.
 Discovery configuration and `/availability` may be retained. The firmware
 sets birth and last-will retention in its ESPHome YAML. In the recent production
 trial, the offline last-will was retained but the online birth was not; the broker

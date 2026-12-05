@@ -10,12 +10,13 @@ class StatusPublication {
  public:
   static constexpr uint32_t ENTITY_REFRESH_MS = 30000;
 
-  bool observe(const SpaStatus &s, uint64_t now) {
+  bool observe(const SpaStatus &s, uint64_t now, bool periodic_notify = true) {
     if (!s.valid) return false;
     have_observation_ = true;
     observation_seq_++;
     observed_ms_ = now;
-    if (!have_notification_ || !equal_(s, notified_) || now - notified_ms_ >= ENTITY_REFRESH_MS) {
+    if (!have_notification_ || !equal_(s, notified_) ||
+        (periodic_notify && now - notified_ms_ >= ENTITY_REFRESH_MS)) {
       notified_ = s;
       notified_ms_ = now;
       have_notification_ = true;

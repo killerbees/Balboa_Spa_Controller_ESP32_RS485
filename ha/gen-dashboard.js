@@ -62,11 +62,170 @@ const jetsFeatures = T.jetsDomain === 'fan'
               - type: fan-speed`
   : '';
 
-// Jinja helper: current/target rendered in the spa's own scale, with unit.
+// Render in the spa's display scale and handle missing temperature readings.
 const disp = (ent) =>
+  `{% set v = states('${ent}') | float(none) %}` +
+  `{% if v is none %}—` +
+  `{% elif is_state('${E.scale}', 'fahrenheit') %}{{ (v * 9 / 5 + 32) | round(1) }} °F` +
+  `{% else %}{{ v | round(1) }} °C{% endif %}`;
+
+const simDisp = (ent) =>
   `{% set v = states('${ent}') | float(0) %}` +
   `{% if is_state('${E.scale}', 'celsius') %}` +
   `{{ v | round(1) }} °C{% else %}{{ (v * 9 / 5 + 32) | round(1) }} °F{% endif %}`;
+
+const realView = `views:
+  - title: ${T.title}
+    path: ${S}
+    icon: mdi:hot-tub
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Water
+            icon: mdi:thermometer-water
+          - type: markdown
+            content: |
+              {% if is_state('${E.bus}', 'on') %}
+              # ${disp(E.curTemp)}
+              **Target** · ${disp(E.tgtTemp)}
+
+              {% if is_state('${E.heating}', 'on') %}**Heating**
+              {% elif is_state('${E.heating}', 'off') %}Heater idle
+              {% else %}Heater state unknown{% endif %}
+              {% if is_state('${E.circ}', 'on') %} · Circulating{% endif %}
+              {% if is_state('${E.filterRunning}', 'on') %} · Filtering{% endif %}
+              {% else %}
+              ## Spa data unavailable
+              Check the gateway and RS-485 link before relying on the readings.
+              {% endif %}
+              {% set reminder = states('${E.notification}') %}
+              {% if is_state('${E.bus}', 'on') and reminder not in ['none', '', 'unknown', 'unavailable'] %}
+
+              **Spa reminder** · {{ reminder | replace('_', ' ') | capitalize }}
+              {% endif %}
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: ${E.bus}
+                state: "on"
+              - condition: state
+                entity: ${E.scale}
+                state: fahrenheit
+            card:
+              type: gauge
+              entity: ${F_CUR}
+              name: Water temperature
+              min: 50
+              max: 106
+              needle: true
+              severity: { green: 98, yellow: 80, red: 104 }
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: ${E.bus}
+                state: "on"
+              - condition: state
+                entity: ${E.scale}
+                state: celsius
+            card:
+              type: gauge
+              entity: ${E.curTemp}
+              name: Water temperature
+              min: 10
+              max: 41
+              needle: true
+              severity: { green: 36, yellow: 26, red: 40 }
+          - type: thermostat
+            entity: ${E.climate}
+            name: Set temperature
+            features:
+              - type: target-temperature
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Controls
+            icon: mdi:tune-variant
+          - type: tile
+            entity: ${E.jets}
+            name: Jets
+            icon: mdi:chart-bubble
+          - type: tile
+            entity: ${E.light}
+            name: Light
+            icon: mdi:lightbulb
+          - type: tile
+            entity: ${E.mode}
+            name: Heating mode
+            icon: mdi:thermostat
+            features:
+              - type: select-options
+          - type: tile
+            entity: ${E.range}
+            name: Temperature range
+            icon: mdi:thermometer-lines
+            features:
+              - type: select-options
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Spa status
+            icon: mdi:water-check
+          - type: tile
+            entity: ${E.bus}
+            name: Spa link
+          - type: tile
+            entity: ${E.circ}
+            name: Circulation
+            icon: mdi:refresh
+          - type: tile
+            entity: ${E.heating}
+            name: Heater
+          - type: tile
+            entity: ${E.filterRunning}
+            name: Filter running
+          - type: tile
+            entity: ${E.priming}
+            name: Priming
+          - type: tile
+            entity: ${E.hold}
+            name: Hold
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Schedule and maintenance
+            icon: mdi:calendar-clock
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: ${E.filterStart}
+                name: Filter start hour
+              - entity: ${E.filterDur}
+                name: Filter duration
+              - type: divider
+              - entity: ${E.clearNotif}
+                name: Clear notification
+              - entity: ${E.normalOp}
+                name: Normal operation
+          - type: entities
+            title: Diagnostics
+            show_header_toggle: false
+            entities:
+              - entity: ${E.model}
+                name: Spa pack model
+              - entity: ${E.firmware}
+                name: Spa pack firmware
+              - entity: ${E.scale}
+                name: Panel temperature scale
+              - entity: ${E.curTemp}
+                name: Water sensor
+              - entity: ${E.tgtTemp}
+                name: Target sensor`;
 
 console.log(`# =============================================================================
 # ${T.title} — generated by ha/gen-dashboard.js (${which})
@@ -76,7 +235,9 @@ console.log(`# =================================================================
 #        then three-dot menu > "Raw configuration editor" and paste.
 #
 # Entity ids assume HA derived them from the MQTT names. If HA appended
-# suffixes (_2 etc.), adjust the ids at the top of this file and regenerate.
+# suffixes (_2 etc.), ${which === "real"
+  ? "pass the actual entity prefix to the generator, or edit the affected ids."
+  : "adjust the ids at the top of this file and regenerate."}
 # =============================================================================
 
 
@@ -104,7 +265,7 @@ template:
 
 
 # ----------------------------- PART 2: Lovelace dashboard --------------------
-views:
+${which === 'real' ? realView : `views:
   - title: ${T.title}
     path: ${S}
     icon: mdi:hot-tub
@@ -127,9 +288,9 @@ views:
       # --- Headline instrument: temperatures in the SPA's own scale ---
       - type: markdown
         content: >
-          # ${disp(E.curTemp)}
+          # ${simDisp(E.curTemp)}
 
-          ### Set to ${disp(E.tgtTemp)}
+          ### Set to ${simDisp(E.tgtTemp)}
 
           {% if is_state('${E.heating}', 'on') %}🔥 **Heating**
           {% elif is_state('${E.mode}', 'rest') %}💤 Rest mode — heater disabled
@@ -245,5 +406,5 @@ views:
           - entity: ${E.curTemp}
             name: Water (raw °C)
           - entity: ${E.tgtTemp}
-            name: Setpoint (raw °C)
+            name: Setpoint (raw °C)`}
 `);

@@ -12,6 +12,12 @@
 #include "protocol/transport_write.h"
 #include "protocol/boot_trace.h"
 #include <string>
+#ifdef USE_MQTT
+#include <vector>
+namespace esphome::mqtt {
+class MQTTComponent;
+}
+#endif
 
 namespace esphome {
 namespace balboa_spa {
@@ -36,6 +42,11 @@ class BalboaSpa : public Component, public uart::UARTDevice {
   void set_time(time::RealTimeClock *rtc) { time_ = rtc; }
 #endif
 
+#ifdef USE_MQTT
+  void add_mqtt_state_adapter(mqtt::MQTTComponent *adapter, bool refresh_offline) {
+    mqtt_state_adapters_.push_back({adapter, refresh_offline});
+  }
+#endif
   void set_mqtt_command_state(bool enabled) { mqtt_command_state_ = enabled; }
   void set_registration_only(bool enabled) { engine_.set_registration_only(enabled); }
   void set_resume_saved_channel(bool enabled) { engine_.set_resume_saved_channel(enabled); }
@@ -67,6 +78,16 @@ class BalboaSpa : public Component, public uart::UARTDevice {
 
  protected:
   void maybe_sync_time_();
+#ifdef USE_MQTT
+  void refresh_mqtt_state_();
+  struct MqttStateAdapter {
+    mqtt::MQTTComponent *adapter;
+    bool refresh_offline;
+  };
+  std::vector<MqttStateAdapter> mqtt_state_adapters_;
+  size_t next_mqtt_state_adapter_{0};
+  uint32_t last_mqtt_state_refresh_ms_{0};
+#endif
   void publish_command_response_(const char *request, const char *command,
                                  const char *value, uint8_t index);
   bool publish_config_snapshot_();

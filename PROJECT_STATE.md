@@ -1,6 +1,6 @@
 # Current project state
 
-Updated 2026-11-15. Read this first when continuing work.
+Updated 2026-12-05. Read this first when continuing work.
 
 ## Hardware and reported operation
 
@@ -8,6 +8,16 @@ Updated 2026-11-15. Read this first when continuing work.
   direction GPIO21, 115200 baud.
 - The local `balboa-passive.yaml` remains read-only with UART self-test disabled.
   Never include it, its backups, secrets, or `.esphome/` artifacts in a PR.
+- Native OTA installed Waveshare firmware `2026.12.5.1` (build hash
+  `1c4a53bd`). LAN discovery confirmed the running build. MQTT showed live
+  Jets, Hold, RS-485 link and circulation messages, and the operator saw the
+  circulation entity in Home Assistant.
+- Native OTA installed e-ink repeater `0.1.2` (build hash `d01f2098`). MQTT
+  showed a live spa link, circulation on and no active alert after reboot.
+  The physical display was not observed during verification.
+- Both devices have authenticated MQTT-triggered HTTP(S) OTA installed. The
+  provisioned HTTP download paths on the configured broker host and end-to-end
+  pull OTA have not been verified.
 - Operator reported a successful OTA of control candidate v11 (`2026.11.15.25`),
   successful Light OFF, and working remote commands. The final Jets HA entity is
   now a switch; its post-migration physical behavior has not been confirmed here.

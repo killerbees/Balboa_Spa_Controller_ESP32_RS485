@@ -2,7 +2,12 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import binary_sensor
 from esphome.const import CONF_TYPE
-from .. import balboa_spa_ns, BalboaSpa, CONF_BALBOA_SPA_ID
+from .. import (
+    balboa_spa_ns,
+    BalboaSpa,
+    CONF_BALBOA_SPA_ID,
+    register_mqtt_state_refresh,
+)
 
 DEPENDENCIES = ["balboa_spa"]
 
@@ -31,3 +36,4 @@ async def to_code(config):
     parent = await cg.get_variable(config[CONF_BALBOA_SPA_ID])
     cg.add(var.set_parent(parent))
     cg.add(var.set_binary_type(config[CONF_TYPE]))
+    await register_mqtt_state_refresh(parent, config, refresh_offline=config[CONF_TYPE] == "bus_connected")

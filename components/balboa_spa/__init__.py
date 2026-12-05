@@ -4,7 +4,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
 from esphome.components import uart, time
-from esphome.const import CONF_ID, CONF_UART_ID
+from esphome.const import CONF_ID, CONF_MQTT_ID, CONF_UART_ID
 from esphome.core.config import include_file
 from esphome.helpers import walk_files
 
@@ -83,3 +83,9 @@ async def to_code(config):
     if CONF_DIRECTION_PIN in config:
         direction_pin = await cg.gpio_pin_expression(config[CONF_DIRECTION_PIN])
         cg.add(var.set_direction_pin(direction_pin))
+
+
+async def register_mqtt_state_refresh(parent, config, refresh_offline=False):
+    if (mqtt_id := config.get(CONF_MQTT_ID)) is not None:
+        adapter = await cg.get_variable(mqtt_id)
+        cg.add(parent.add_mqtt_state_adapter(adapter, refresh_offline))

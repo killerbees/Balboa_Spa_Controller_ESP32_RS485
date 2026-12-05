@@ -1,0 +1,39 @@
+# Opt-in package. Set waveshare_ota_url, waveshare_ota_key and waveshare_ota_header locally.
+esphome:
+  includes:
+    - ${waveshare_ota_header}
+
+http_request:
+  verify_ssl: true
+  follow_redirects: false
+
+ota:
+  - platform: http_request
+
+globals:
+  - id: waveshare_ota_digest
+    type: std::string
+    restore_value: false
+
+mqtt:
+  on_message:
+    - topic: balboa/waveshare/ota/command
+      qos: 1
+      then:
+        - if:
+            condition:
+              lambda: |-
+                static esphome::balboa_spa::HttpOtaAuthorization authorization;
+                if (x == "CHALLENGE") {
+                  const auto nonce = authorization.challenge(millis());
+                  if (nonce.empty()) return false;
+                  esphome::mqtt::global_mqtt_client->publish(
+                      "balboa/waveshare/ota/challenge", nonce, 0, false);
+                  return false;
+                }
+                return authorization.authorize(
+                    x, "${waveshare_ota_key}", millis(), id(waveshare_ota_digest));
+            then:
+              - ota.http_request.flash:
+                  url: ${waveshare_ota_url}
+                  md5: !lambda return id(waveshare_ota_digest);

@@ -24,6 +24,11 @@ Each file has two parts:
 2. **Lovelace view** → Settings → Dashboards → new dashboard → three-dot menu →
    *Raw configuration editor* → paste.
 
+The real dashboard uses Home Assistant's built-in Sections layout. It groups
+water temperature, controls, spa status, and maintenance. Its temperature
+summary and gauges depend on a live spa link, and the status section includes
+the circulation pump flag. The simulator keeps its existing layout.
+
 ### Entity ids
 
 HA folds the **device name** into the entity id (`has_entity_name`), so the real

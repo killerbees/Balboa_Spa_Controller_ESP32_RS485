@@ -13,6 +13,7 @@
 #include "protocol/temperature.h"
 #ifdef USE_MQTT
 #include "esphome/components/mqtt/mqtt_client.h"
+#include "esphome/components/mqtt/mqtt_component.h"
 #endif
 
 namespace esphome {
@@ -93,8 +94,9 @@ void BalboaSpa::setup() {
     // The spa repeats Status several times a second. Sensors, climate, fan and
     // select publish on every call, so fanning out each one flooded MQTT (12k
     // dropped messages/10s) and kept knocking the broker link over. Notify
-    // entities on change, with a bounded periodic refresh.
-    if (this->status_publication_.observe(this->engine_.status(), millis_64())) {
+    // entities on change. Schema v2 refreshes through the MQTT adapters.
+    if (this->status_publication_.observe(this->engine_.status(), millis_64(),
+                                          !this->mqtt_command_state_)) {
       boot_trace.mark(ExecutionStage::ENTITY_CALLBACKS);
       // HA consumes plain values on its per-entity topics. The JSON STATUS
       // envelope is only sent in response to a STATUS command.
@@ -233,7 +235,31 @@ void BalboaSpa::loop() {
   }
   if (this->mqtt_command_state_ && this->config_publish_pending_ && this->publish_config_snapshot_())
     this->config_publish_pending_ = false;
+#ifdef USE_MQTT
+  if (this->mqtt_command_state_) this->refresh_mqtt_state_();
+#endif
 }
+
+#ifdef USE_MQTT
+void BalboaSpa::refresh_mqtt_state_() {
+  constexpr uint32_t REFRESH_SLOT_MS = 1000;
+  auto *client = mqtt::global_mqtt_client;
+  const uint32_t now = millis();
+  if (this->mqtt_state_adapters_.empty() || client == nullptr || !client->is_connected() ||
+      now - this->last_mqtt_state_refresh_ms_ < REFRESH_SLOT_MS)
+    return;
+
+  this->last_mqtt_state_refresh_ms_ = now;
+  const auto &entry = this->mqtt_state_adapters_[this->next_mqtt_state_adapter_];
+  this->next_mqtt_state_adapter_ =
+      (this->next_mqtt_state_adapter_ + 1) % this->mqtt_state_adapters_.size();
+  if (!entry.adapter->is_internal() && (this->bus_connected_ || entry.refresh_offline)) {
+    // Resend the adapter's current state through its configured MQTT topics.
+    // A rejected publish gets another chance on its next round.
+    entry.adapter->send_initial_state();
+  }
+}
+#endif
 
 bool BalboaSpa::bus_write_(const uint8_t *d, size_t n, bool selftest) {
   ExecutionScope execution(boot_trace, ExecutionStage::TX_CHECK);
@@ -420,9 +446,6 @@ void BalboaSpa::handle_mqtt_command_(const std::string &payload) {
       ESP_LOGW(TAG, "Ignoring invalid MQTT STATUS selector");
       return;
     }
-    // STATUS JSON is for diagnostics; also refresh every HA entity topic so
-    // Home Assistant can persist the current observed values independently.
-    this->status_cb_.call();
     this->publish_status_response_(static_cast<uint8_t>(selector));
     return;
   }

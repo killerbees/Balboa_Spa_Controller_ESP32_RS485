@@ -77,3 +77,15 @@ TEST(publication_preserves_unchanged_entity_refresh_and_64_bit_uptime) {
   s.pumps[5] = 1; CHECK(p.observe(s, start + 30002));
   s.lights[1] = true; CHECK(p.observe(s, start + 30003));
 }
+
+TEST(publication_schema_v2_tracks_observations_without_periodic_callbacks) {
+  StatusPublication publication;
+  SpaStatus status;
+  status.valid = true;
+  CHECK(publication.observe(status, 0, false));
+  CHECK(!publication.observe(status, 30000, false));
+  CHECK_EQ(publication.observed_ms(), 30000);
+  CHECK_EQ(publication.observation_seq(), 2);
+  status.hold = true;
+  CHECK(publication.observe(status, 30001, false));
+}

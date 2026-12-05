@@ -2,7 +2,12 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.components import fan
 from esphome.const import CONF_INDEX, CONF_SPEED_COUNT
-from .. import balboa_spa_ns, BalboaSpa, CONF_BALBOA_SPA_ID
+from .. import (
+    balboa_spa_ns,
+    BalboaSpa,
+    CONF_BALBOA_SPA_ID,
+    register_mqtt_state_refresh,
+)
 
 DEPENDENCIES = ["balboa_spa"]
 
@@ -38,3 +43,4 @@ async def to_code(config):
     cg.add(var.set_fan_type(config[CONF_TYPE]))
     cg.add(var.set_index(config[CONF_INDEX] - 1))
     cg.add(var.set_speed_count(config[CONF_SPEED_COUNT]))
+    await register_mqtt_state_refresh(parent, config)

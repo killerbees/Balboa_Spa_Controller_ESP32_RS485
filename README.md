@@ -27,7 +27,8 @@ no transaction ACK, so the gateway expires queued actions and does not blindly
 retry or reconcile them; see [command lifecycle](docs/command-lifecycle.md).
 
 MQTT schema v2 sends plain per-entity state for Home Assistant and on-demand typed
-JSON on `/status`. See the [MQTT schema](docs/mqtt-command-state-schema.md).
+JSON on `/status`. See the [Waveshare MQTT topic reference](docs/waveshare-mqtt.md)
+and [schema v2 payload details](docs/mqtt-command-state-schema.md).
 Passive diagnostics keep their existing schema; bounded event provenance is
 documented in [RS-485 provenance](docs/rs485-provenance.md).
 
