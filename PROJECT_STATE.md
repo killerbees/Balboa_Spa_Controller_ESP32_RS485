@@ -12,9 +12,10 @@ Updated 2026-12-05. Read this first when continuing work.
   `1c4a53bd`). LAN discovery confirmed the running build. MQTT showed live
   Jets, Hold, RS-485 link and circulation messages, and the operator saw the
   circulation entity in Home Assistant.
-- Native OTA installed e-ink repeater `0.1.2` (build hash `d01f2098`). MQTT
-  showed a live spa link, circulation on and no active alert after reboot.
-  The physical display was not observed during verification.
+- Native OTA installed e-ink repeater `0.1.5` (build hash `85164121`). LAN
+  discovery confirmed the running build, and MQTT reported a live spa link,
+  a recent redraw, circulation off and no active alert. The operator approved
+  the updated display after installation.
 - Both devices have authenticated MQTT-triggered HTTP(S) OTA installed. The
   provisioned HTTP download paths on the configured broker host and end-to-end
   pull OTA have not been verified.
